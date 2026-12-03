@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>note記事ジェネレーター｜テーマを入れるだけ</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; background:#fff; color:#222; }
+  header { padding:20px 16px 8px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:#888; font-size:13px; }
+  main { padding:16px; max-width:720px; margin:0 auto; }
+  label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+  input, textarea { width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:16px; }
+  button { background:#e14e86; color:#fff; border:none; border-radius:10px; padding:13px 20px; font-size:16px; font-weight:700; width:100%; margin-top:18px; }
+  button:disabled { opacity:.5; }
+  button.sub-btn { background:#fff; color:#e14e86; border:1.5px solid #e14e86; padding:9px 14px; font-size:14px; width:auto; margin-top:10px; }
+  .concept { background:#fdf0f5; border-radius:10px; padding:12px 14px; font-size:14px; margin:20px 0 4px; }
+  h2 { font-size:16px; margin:24px 0 8px; }
+  .card { border:1px solid #eee; border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card .ttl { font-weight:700; font-size:15px; }
+  .card .sum { color:#666; font-size:13px; margin-top:4px; }
+  .card .price { color:#e14e86; font-size:13px; font-weight:700; margin-top:4px; }
+  .body { white-space:pre-wrap; font-size:14px; line-height:1.8; background:#fafafa; border-radius:8px; padding:12px; margin-top:10px; display:none; }
+  .err { color:#c00; font-size:14px; margin-top:12px; }
+  .note { color:#999; font-size:12px; margin-top:16px; line-height:1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>note記事ジェネレーター</h1>
+  <div class="sub">テーマを入れる → 無料note3記事＋有料note7記事の企画と本文をAIが作ります</div>
+</header>
+<main>
+  <label>テーマ *</label>
+  <input id="theme" placeholder="例：マッチングアプリに疲れた30代女性の立て直し方">
+  <label>誰向け（任意）</label>
+  <input id="audience" placeholder="例：アプリで既読スルーされて自信をなくしている人">
+  <label>名義・文体（任意）</label>
+  <input id="persona" placeholder="例：一人称「私」、やわらかい敬語">
+  <button id="go">企画を作る（無料3＋有料7）</button>
+  <div class="err" id="err"></div>
+
+  <div id="result"></div>
+
+  <p class="note">※ 生成された文章は下書きです。数字・体験談が自分の事実と合っているか、公開前に必ず確認してください。<br>
+  ※ 本文生成のたびにAPI料金が少し発生します。</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let plan = null;
+
+async function api(body) {
+  const r = await fetch("/api/generate", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "エラーが発生しました");
+  return j;
+}
+
+$("go").onclick = async () => {
+  const theme = $("theme").value.trim();
+  if (!theme) { $("err").textContent = "テーマを入れてください"; return; }
+  $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "企画を作成中…";
+  try {
+    plan = await api({ action:"outline", theme, audience:$("audience").value, persona:$("persona").value });
+    render();
+  } catch(e) { $("err").textContent = e.message; }
+  $("go").disabled = false; $("go").textContent = "企画を作る（無料3＋有料7）";
+};
+
+function render() {
+  const box = $("result"); box.innerHTML = "";
+  const c = document.createElement("div"); c.className = "concept"; c.textContent = "コンセプト：" + plan.concept; box.appendChild(c);
+  const mk = (items, kind, label) => {
+    const h = document.createElement("h2"); h.textContent = label; box.appendChild(h);
+    items.forEach((it, i) => {
+      const card = document.createElement("div"); card.className = "card";
+      card.innerHTML = `<div class="ttl"></div><div class="sum"></div>` + (it.price ? `<div class="price">価格の目安：${it.price}円</div>` : "");
+      card.querySelector(".ttl").textContent = it.title;
+      card.querySelector(".sum").textContent = it.summary;
+      const btn = document.createElement("button"); btn.className = "sub-btn"; btn.textContent = "本文を生成";
+      const bodyDiv = document.createElement("div"); bodyDiv.className = "body";
+      btn.onclick = async () => {
+        if (bodyDiv.style.display === "block") { bodyDiv.style.display = "none"; btn.textContent = "本文を表示"; return; }
+        if (bodyDiv.dataset.done) { bodyDiv.style.display = "block"; btn.textContent = "本文を隠す"; return; }
+        btn.disabled = true; btn.textContent = "生成中…";
+        try {
+          const r = await api({ action:"article", theme:$("theme").value, audience:$("audience").value, persona:$("persona").value, kind, title: it.title, summary: it.summary });
+          bodyDiv.textContent = it.title + "\n\n" + r.body; bodyDiv.dataset.done = "1"; bodyDiv.style.display = "block"; btn.textContent = "本文を隠す";
+          const cp = document.createElement("button"); cp.className = "sub-btn"; cp.textContent = "本文をコピー";
+          cp.onclick = () => navigator.clipboard.writeText(bodyDiv.textContent);
+          card.appendChild(cp);
+        } catch(e) { $("err").textContent = e.message; btn.textContent = "本文を生成"; }
+        btn.disabled = false;
+      };
+      card.appendChild(btn); card.appendChild(bodyDiv); box.appendChild(card);
+    });
+  };
+  mk(plan.free, "free", "無料note（3記事）");
+  mk(plan.paid, "paid", "有料note（7記事）");
+}
+</script>
+</body>
+</html>
