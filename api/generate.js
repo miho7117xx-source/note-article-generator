@@ -1,6 +1,6 @@
 // note記事ジェネレーター API
 // 環境変数 ANTHROPIC_API_KEY が必要（Vercelの環境変数に設定）
-// MODEL は任意（未設定なら claude-sonnet-4-5）
+// MODEL は任意（未設定なら claude-sonnet-5-5）
 
 const RULES = `
 執筆ルール（厳守）:
@@ -20,7 +20,7 @@ async function callClaude(system, user, maxTokens) {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      model: process.env.MODEL || "claude-sonnet-4-5",
+      model: process.env.MODEL || "claude-sonnet-5-5",
       max_tokens: maxTokens,
       system,
       messages: [{ role: "user", content: user }],
