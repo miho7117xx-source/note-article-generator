@@ -145,6 +145,16 @@ function renderResearch() {
   const mini = document.createElement("div"); mini.className = "meta";
   mini.textContent = `類似記事 ${s.total}件（有料${s.paidCount}件・無料${s.freeCount}件）／有料の価格の中央値 ${yen(s.priceMedian)}`;
   box.appendChild(mini);
+  if (researchData.queriesUsed && researchData.queriesUsed.length > 1) {
+    const q = document.createElement("div"); q.className = "meta";
+    q.textContent = "検索に使った言葉：" + researchData.queriesUsed.join(" ／ ");
+    box.appendChild(q);
+  }
+  if (s.total === 0) {
+    const z = document.createElement("div"); z.className = "err";
+    z.textContent = "類似記事が見つかりませんでした。テーマを短いキーワード（2〜3語）にすると見つかりやすくなります。";
+    box.appendChild(z);
+  }
   researchData.top.forEach(a => {
     const d = document.createElement("div"); d.className = "ritem";
     const link = a.url ? `<a href="${a.url}" target="_blank" rel="noopener"></a>` : "<span></span>";

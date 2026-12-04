@@ -44,6 +44,72 @@ const HOOK_WORDS = [
   "まとめ", "実録", "体験", "保存版", "入門", "攻略", "大全", "解説", "やり方", "手順",
 ];
 
+// テーマ文から検索用の短いキーワード候補を作る。
+// note検索は長い文だと0件になるため、AIに短い検索語へ分解してもらう。
+// AIが使えない場合は、区切りで割る簡易分解にフォールバックする。
+async function deriveQueries(theme) {
+  if (process.env.ANTHROPIC_API_KEY) {
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "x-api-key": process.env.ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: process.env.MODEL || "claude-sonnet-5-5",
+          max_tokens: 200,
+          messages: [
+            {
+              role: "user",
+              content: `次のテーマ文を、note.comの記事検索でヒットしやすい短いキーワードに分解してください。\nテーマ: ${theme}\n条件: 1行に1つ、全部で4つまで。各行は「核の言葉1つ」または「核の言葉2つの組み合わせ（半角スペース区切り）」。文章や説明は書かず、キーワードだけを出力してください。`,
+            },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.content.map((c) => c.text || "").join("");
+        const qs = text
+          .split("\n")
+          .map((s) => s.replace(/^[-・\d.\s]+/, "").trim())
+          .filter((s) => s.length >= 2 && s.length <= 30 && s !== theme);
+        if (qs.length) return [...new Set(qs)].slice(0, 4);
+      }
+    } catch (e) {
+      /* フォールバックへ */
+    }
+  }
+  const tokens = theme
+    .split(/[\s　・、,／/]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+  return [...new Set(tokens)].filter((q) => q !== theme).slice(0, 4);
+}
+
+async function searchInto(seen, query, paidPages, allPages) {
+  for (let p = 0; p < paidPages; p++) {
+    const j = await noteFetch(
+      `https://note.com/api/v3/searches?context=note_for_sale&q=${encodeURIComponent(query)}&size=20&start=${p * 20}`
+    );
+    const c = (j.data && j.data.notes_for_sale && j.data.notes_for_sale.contents) || [];
+    if (!c.length) break;
+    for (const n of c) if (n.key && !seen.has(n.key)) seen.set(n.key, normalize(n));
+    if (j.data.notes_for_sale.is_last_page) break;
+  }
+  for (let p = 0; p < allPages; p++) {
+    const j = await noteFetch(
+      `https://note.com/api/v3/searches?context=note&q=${encodeURIComponent(query)}&size=20&start=${p * 20}`
+    );
+    const bucket = (j.data && j.data.notes) || {};
+    const c = bucket.contents || [];
+    if (!c.length) break;
+    for (const n of c) if (n.key && !seen.has(n.key)) seen.set(n.key, normalize(n));
+    if (bucket.is_last_page) break;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const { theme } = req.body || {};
@@ -51,26 +117,15 @@ export default async function handler(req, res) {
 
   try {
     const seen = new Map();
-    // 有料記事を厚めに、有料検索3ページ（最大60件）
-    for (let p = 0; p < 3; p++) {
-      const j = await noteFetch(
-        `https://note.com/api/v3/searches?context=note_for_sale&q=${encodeURIComponent(theme)}&size=20&start=${p * 20}`
-      );
-      const c = (j.data && j.data.notes_for_sale && j.data.notes_for_sale.contents) || [];
-      if (!c.length) break;
-      for (const n of c) if (n.key && !seen.has(n.key)) seen.set(n.key, normalize(n));
-      if (j.data.notes_for_sale.is_last_page) break;
-    }
-    // 全体検索2ページ（無料記事も拾う）
-    for (let p = 0; p < 2; p++) {
-      const j = await noteFetch(
-        `https://note.com/api/v3/searches?context=note&q=${encodeURIComponent(theme)}&size=20&start=${p * 20}`
-      );
-      const bucket = (j.data && j.data.notes) || {};
-      const c = bucket.contents || [];
-      if (!c.length) break;
-      for (const n of c) if (n.key && !seen.has(n.key)) seen.set(n.key, normalize(n));
-      if (bucket.is_last_page) break;
+    const queriesUsed = [theme];
+    await searchInto(seen, theme, 3, 2);
+    // テーマ文のままで取れなければ、短いキーワードに分解して追加検索する
+    if (seen.size < 10) {
+      for (const q of await deriveQueries(theme)) {
+        queriesUsed.push(q);
+        await searchInto(seen, q, 2, 1);
+        if (seen.size >= 30) break;
+      }
     }
 
     const all = [...seen.values()];
@@ -109,6 +164,7 @@ export default async function handler(req, res) {
     const bandText = `〜500円${priceBands.le500}件／501〜1,000円${priceBands.b501_1000}件／1,001〜3,000円${priceBands.b1001_3000}件／3,001円〜${priceBands.gt3000}件`;
     const summaryText = [
       `テーマ「${theme}」の類似記事リサーチ（note公開検索の実データ）:`,
+      `検索に使った言葉: ${queriesUsed.join(" / ")}`,
       `取得 ${stats.total}件（有料${stats.paidCount}件・無料${stats.freeCount}件）`,
       `有料の価格: 中央値${stats.priceMedian}円、範囲${stats.priceMin}〜${stats.priceMax}円、価格帯の分布: ${bandText}`,
       `スキ: 中央値${stats.likesMedian}、最大${stats.likesMax}（スキは販売数ではない）`,
@@ -120,6 +176,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       stats,
       top,
+      queriesUsed,
       summaryText,
       note: "noteの公開検索は緩いマッチングのため、無関係な記事が混ざる場合があります。スキは販売数ではありません。",
     });
