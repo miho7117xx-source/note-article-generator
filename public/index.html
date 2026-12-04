@@ -25,12 +25,22 @@
   .body { white-space:pre-wrap; font-size:14px; line-height:1.8; background:#fafafa; border-radius:8px; padding:12px; margin-top:10px; display:none; }
   .err { color:#c00; font-size:14px; margin-top:12px; }
   .note { color:#999; font-size:12px; margin-top:16px; line-height:1.7; }
+  .meta { color:#999; font-size:12px; margin-top:4px; }
+  .badge { display:inline-block; font-size:11px; font-weight:700; border-radius:6px; padding:2px 8px; margin-right:6px; }
+  .badge.free { background:#e8f5e9; color:#2e7d32; }
+  .badge.paid { background:#fdf0f5; color:#e14e86; }
+  .btnrow { display:flex; flex-wrap:wrap; gap:8px; }
+  .btnrow .sub-btn { margin-top:10px; }
+  .ritem { font-size:13px; padding:8px 0; border-bottom:1px solid #f3f3f3; line-height:1.6; }
+  .ritem a { color:#e14e86; text-decoration:none; font-weight:600; }
+  .rstats { background:#f7f7f7; border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.9; margin-top:12px; }
+  textarea { line-height:1.7; }
 </style>
 </head>
 <body>
 <header>
   <h1>note記事ジェネレーター</h1>
-  <div class="sub">テーマを入れる → 無料note3記事＋有料note7記事の企画と本文をAIが作ります</div>
+  <div class="sub">テーマを入れる → 競合記事を見る →「作り直す」か「これでいく」→ 分析と方向性（直せる）→ 無料note3記事＋有料note7記事の企画と本文を作ります</div>
 </header>
 <main>
   <label>テーマ *</label>
@@ -39,10 +49,29 @@
   <input id="audience" placeholder="例：アプリで既読スルーされて自信をなくしている人">
   <label>名義・文体（任意）</label>
   <input id="persona" placeholder="例：一人称「私」、やわらかい敬語">
-  <button id="go">企画を作る（無料3＋有料7）</button>
+  <button id="go">リサーチする（類似記事を調べる）</button>
   <div class="err" id="err"></div>
 
+  <div id="research"></div>
+
+  <div id="choicebox" style="display:none">
+    <div class="btnrow">
+      <button class="sub-btn" id="redoBtn">テーマを作り直す</button>
+      <button id="goBtn" style="width:auto;margin-top:10px;padding:9px 18px;font-size:14px">これでいく（分析と方向性へ）</button>
+    </div>
+  </div>
+
+  <div id="analysis"></div>
+
+  <div id="dirbox" style="display:none">
+    <h2>方向性（直したいところは書き直してOK）</h2>
+    <textarea id="direction" rows="12"></textarea>
+    <button id="planBtn">この方向性で企画を作る（無料3＋有料7）</button>
+  </div>
+
   <div id="result"></div>
+
+  <div id="saved"></div>
 
   <p class="note">※ 生成された文章は下書きです。数字・体験談が自分の事実と合っているか、公開前に必ず確認してください。<br>
   ※ 本文生成のたびにAPI料金が少し発生します。</p>
@@ -51,6 +80,45 @@
 const $ = id => document.getElementById(id);
 let plan = null;
 
+/* ===== 保存機能（このブラウザの中に保存） ===== */
+const LS_KEY = "nag_saved_v1";
+function loadSaved() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch(e) { return []; } }
+function storeSaved(list) { localStorage.setItem(LS_KEY, JSON.stringify(list)); }
+function downloadText(filename, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function safeName(s) { return s.replace(/[\\/:*?"<>|]/g, "").slice(0, 40) || "article"; }
+
+function renderSaved() {
+  const box = $("saved"); box.innerHTML = "";
+  const list = loadSaved();
+  if (!list.length) return;
+  const h = document.createElement("h2"); h.textContent = "保存済み記事（" + list.length + "件）"; box.appendChild(h);
+  const note = document.createElement("div"); note.className = "meta";
+  note.textContent = "※ 保存先はこのブラウザの中です。別の端末では見られません。"; box.appendChild(note);
+  list.forEach(item => {
+    const card = document.createElement("div"); card.className = "card";
+    const badge = item.kind === "paid" ? '<span class="badge paid">有料</span>' : '<span class="badge free">無料</span>';
+    card.innerHTML = `<div class="ttl">${badge}<span class="t"></span></div><div class="meta"></div>`;
+    card.querySelector(".t").textContent = item.title;
+    card.querySelector(".meta").textContent = "テーマ：" + item.theme + " ／ " + new Date(item.savedAt).toLocaleString("ja-JP");
+    const bodyDiv = document.createElement("div"); bodyDiv.className = "body"; bodyDiv.textContent = item.title + "\n\n" + item.body;
+    const row = document.createElement("div"); row.className = "btnrow";
+    const mkBtn = (label, fn) => { const b = document.createElement("button"); b.className = "sub-btn"; b.textContent = label; b.onclick = fn; row.appendChild(b); return b; };
+    const viewBtn = mkBtn("本文を表示", () => {
+      const open = bodyDiv.style.display === "block";
+      bodyDiv.style.display = open ? "none" : "block"; viewBtn.textContent = open ? "本文を表示" : "本文を隠す";
+    });
+    mkBtn("コピー", () => navigator.clipboard.writeText(item.title + "\n\n" + item.body));
+    mkBtn("ダウンロード", () => downloadText(safeName(item.title) + ".md", item.title + "\n\n" + item.body));
+    mkBtn("削除", () => { if (confirm("この記事を保存一覧から削除しますか？")) { storeSaved(loadSaved().filter(x => x.id !== item.id)); renderSaved(); } });
+    card.appendChild(row); card.appendChild(bodyDiv); box.appendChild(card);
+  });
+}
+
 async function api(body) {
   const r = await fetch("/api/generate", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body) });
   const j = await r.json();
@@ -58,15 +126,99 @@ async function api(body) {
   return j;
 }
 
+let researchData = null;
+
+async function apiResearch(theme) {
+  const r = await fetch("/api/research", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({ theme }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "リサーチでエラーが発生しました");
+  return j;
+}
+
+function yen(n) { return n === null || n === undefined ? "―" : n.toLocaleString("ja-JP") + "円"; }
+
+function renderResearch() {
+  // 第1段階：競合記事だけを見せる（判断は「このテーマで入るかどうか」）
+  const box = $("research"); box.innerHTML = "";
+  const s = researchData.stats;
+  const h = document.createElement("h2"); h.textContent = "競合記事（反応が多い順）"; box.appendChild(h);
+  const mini = document.createElement("div"); mini.className = "meta";
+  mini.textContent = `類似記事 ${s.total}件（有料${s.paidCount}件・無料${s.freeCount}件）／有料の価格の中央値 ${yen(s.priceMedian)}`;
+  box.appendChild(mini);
+  researchData.top.forEach(a => {
+    const d = document.createElement("div"); d.className = "ritem";
+    const link = a.url ? `<a href="${a.url}" target="_blank" rel="noopener"></a>` : "<span></span>";
+    d.innerHTML = link + `<span class="meta"> ／ ${a.price ? a.price.toLocaleString("ja-JP") + "円" : "無料"} ／ スキ${a.likes}${a.author ? " ／ " + a.author : ""}</span>`;
+    (a.url ? d.querySelector("a") : d.querySelector("span")).textContent = a.title;
+    box.appendChild(d);
+  });
+  const n = document.createElement("div"); n.className = "meta"; n.textContent = researchData.note; box.appendChild(n);
+}
+
+function renderAnalysis() {
+  // 第2段階：「これでいく」を押した後に、分析の詳細を出す
+  const box = $("analysis"); box.innerHTML = "";
+  const s = researchData.stats;
+  const h = document.createElement("h2"); h.textContent = "分析"; box.appendChild(h);
+  const st = document.createElement("div"); st.className = "rstats";
+  const b = s.priceBands;
+  st.innerHTML =
+    `取得した記事：<b>${s.total}件</b>（有料${s.paidCount}件・無料${s.freeCount}件）<br>` +
+    `有料の価格：中央値 <b>${yen(s.priceMedian)}</b>／範囲 ${yen(s.priceMin)}〜${yen(s.priceMax)}<br>` +
+    `価格帯の内訳：〜500円 ${b.le500}件／501〜1,000円 ${b.b501_1000}件／1,001〜3,000円 ${b.b1001_3000}件／3,001円〜 ${b.gt3000}件<br>` +
+    `スキ：中央値 ${s.likesMedian}／最大 ${s.likesMax}（スキは販売数ではありません）<br>` +
+    `タイトル：平均${s.titleAvgLength}字／数字入り ${s.titlesWithNumbers}/${s.total}件／疑問形 ${s.titlesWithQuestion}/${s.total}件<br>` +
+    `タイトルによく出る言葉：${s.hookWords.map(x => `${x.word}（${x.count}件）`).join("、") || "なし"}`;
+  box.appendChild(st);
+}
+
 $("go").onclick = async () => {
   const theme = $("theme").value.trim();
   if (!theme) { $("err").textContent = "テーマを入れてください"; return; }
-  $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "企画を作成中…";
+  $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "リサーチ中…";
+  $("research").innerHTML = ""; $("analysis").innerHTML = ""; $("choicebox").style.display = "none";
+  $("dirbox").style.display = "none"; $("result").innerHTML = "";
   try {
-    plan = await api({ action:"outline", theme, audience:$("audience").value, persona:$("persona").value });
-    render();
+    researchData = await apiResearch(theme);
+    renderResearch();
+    $("choicebox").style.display = "block";
+    $("choicebox").scrollIntoView({ behavior: "smooth" });
   } catch(e) { $("err").textContent = e.message; }
-  $("go").disabled = false; $("go").textContent = "企画を作る（無料3＋有料7）";
+  $("go").disabled = false; $("go").textContent = "リサーチする（類似記事を調べる）";
+};
+
+$("redoBtn").onclick = () => {
+  // テーマを作り直す：入力欄に戻る（リサーチ結果は消す）
+  researchData = null;
+  $("research").innerHTML = ""; $("analysis").innerHTML = ""; $("choicebox").style.display = "none";
+  $("dirbox").style.display = "none"; $("result").innerHTML = "";
+  $("theme").scrollIntoView({ behavior: "smooth" });
+  $("theme").focus();
+};
+
+$("goBtn").onclick = async () => {
+  const theme = $("theme").value.trim();
+  $("err").textContent = ""; $("goBtn").disabled = true; $("goBtn").textContent = "分析と方向性を作っています…";
+  try {
+    renderAnalysis();
+    const d = await api({ action:"direction", theme, audience:$("audience").value, persona:$("persona").value, research: researchData.summaryText });
+    $("direction").value = d.direction;
+    $("choicebox").style.display = "none";
+    $("dirbox").style.display = "block";
+    $("analysis").scrollIntoView({ behavior: "smooth" });
+  } catch(e) { $("err").textContent = e.message; }
+  $("goBtn").disabled = false; $("goBtn").textContent = "これでいく（分析と方向性へ）";
+};
+
+$("planBtn").onclick = async () => {
+  const theme = $("theme").value.trim();
+  $("err").textContent = ""; $("planBtn").disabled = true; $("planBtn").textContent = "企画を作成中…";
+  try {
+    plan = await api({ action:"outline", theme, audience:$("audience").value, persona:$("persona").value, research: researchData ? researchData.summaryText : "", direction: $("direction").value });
+    render();
+    $("result").scrollIntoView({ behavior: "smooth" });
+  } catch(e) { $("err").textContent = e.message; }
+  $("planBtn").disabled = false; $("planBtn").textContent = "この方向性で企画を作る（無料3＋有料7）";
 };
 
 function render() {
@@ -91,6 +243,16 @@ function render() {
           const cp = document.createElement("button"); cp.className = "sub-btn"; cp.textContent = "本文をコピー";
           cp.onclick = () => navigator.clipboard.writeText(bodyDiv.textContent);
           card.appendChild(cp);
+          const sv = document.createElement("button"); sv.className = "sub-btn"; sv.textContent = "保存する";
+          sv.onclick = () => {
+            const list = loadSaved();
+            list.unshift({ id: Date.now() + "", savedAt: Date.now(), theme: $("theme").value, kind, title: it.title, price: it.price || null, body: r.body });
+            storeSaved(list); renderSaved(); sv.textContent = "保存しました"; sv.disabled = true;
+          };
+          card.appendChild(sv);
+          const dl = document.createElement("button"); dl.className = "sub-btn"; dl.textContent = "ダウンロード";
+          dl.onclick = () => downloadText(safeName(it.title) + ".md", it.title + "\n\n" + r.body);
+          card.appendChild(dl);
         } catch(e) { $("err").textContent = e.message; btn.textContent = "本文を生成"; }
         btn.disabled = false;
       };
@@ -100,6 +262,8 @@ function render() {
   mk(plan.free, "free", "無料note（3記事）");
   mk(plan.paid, "paid", "有料note（7記事）");
 }
+
+renderSaved();
 </script>
 </body>
 </html>

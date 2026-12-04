@@ -39,21 +39,41 @@ export default async function handler(req, res) {
   if (!process.env.ANTHROPIC_API_KEY)
     return res.status(500).json({ error: "ANTHROPIC_API_KEY が未設定です" });
 
-  const { action, theme, audience, persona } = req.body || {};
+  const { action, theme, audience, persona, research, direction } = req.body || {};
   if (!theme) return res.status(400).json({ error: "テーマが必要です" });
 
   try {
+    if (action === "direction") {
+      const system = `あなたはnote記事の企画者です。${RULES}
+出力はプレーンテキストのみ。JSONや表は使わない。`;
+      const user = `テーマ: ${theme}
+読者: ${audience || "（テーマから推定）"}
+名義・文体: ${persona || "（指定なし）"}
+
+${research ? `類似記事のリサーチ結果（実データ）:\n${research}\n` : "（リサーチ結果なし）\n"}
+このテーマでnote連載を出すときの「方向性」を、下の項目立てで短く書いてください。各項目1〜3文。
+- 切り口（市場の類似記事とどこでズラすか。リサーチの反応が多い記事と正面から重なる切り口は避ける）
+- 読者の現在地（どんな言葉で検索し、何に困っているか）
+- 価格帯（リサーチの価格分布に根拠を置く。根拠のない値付けはしない）
+- 無料と有料の境目（無料でどこまで渡し、有料で何を渡すか）
+- タイトルの型（リサーチのタイトル傾向を踏まえる）`;
+      const text = await callClaude(system, user, 2000);
+      return res.status(200).json({ direction: text });
+    }
+
     if (action === "outline") {
       const system = `あなたはnote記事の企画者です。${RULES}
 出力はJSONのみ。前後に説明を付けない。`;
       const user = `テーマ: ${theme}
 読者: ${audience || "（テーマから推定）"}
 名義・文体: ${persona || "（指定なし。一般的な一人称で）"}
+${research ? `\n類似記事のリサーチ結果（実データ）:\n${research}` : ""}
+${direction ? `\n確定した方向性（最優先で従うこと）:\n${direction}` : ""}
 
 このテーマで、無料note3記事と有料note7記事の企画を作ってください。
 - 無料記事は「悩みの現在地・なぜそうなるか・最初の一歩」まで。有料への自然な興味を作る
 - 有料記事は連載として積み上がる構成にし、1本ごとに独立して読めるテーマにする
-- 有料記事には価格の目安も付ける（市場の一般的な価格帯で）
+- 有料記事には価格の目安も付ける（方向性とリサーチの価格分布に根拠を置く）
 
 JSON形式:
 {"concept":"企画全体のコンセプト1文","free":[{"title":"","summary":""}],"paid":[{"title":"","summary":"","price":0}]}`;

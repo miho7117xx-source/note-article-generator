@@ -1,1 +1,1 @@
-{"functions":{"api/generate.js":{"maxDuration":60,"regions":["hnd1"]}}}
+{"functions":{"api/generate.js":{"maxDuration":60,"regions":["hnd1"]},"api/research.js":{"maxDuration":60,"regions":["hnd1"]}}}
