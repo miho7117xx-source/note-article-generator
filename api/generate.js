@@ -40,7 +40,8 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "ANTHROPIC_API_KEY が未設定です" });
 
   const { action, theme, audience, persona, research, direction, pains } = req.body || {};
-  if (!theme) return res.status(400).json({ error: "テーマが必要です" });
+  if (action !== "review" && !theme)
+    return res.status(400).json({ error: "テーマが必要です" });
 
   try {
     if (action === "pains") {
@@ -128,6 +129,35 @@ ${kind === "paid"
   : "無料記事として、悩みへの共感→気づき→最初の一歩まで書き、最後に有料連載への自然な一言を置く。目安1,500〜2,500字。"}`;
       const text = await callClaude(system, user, 8000);
       return res.status(200).json({ body: text });
+    }
+
+    if (action === "review") {
+      const { genre, title, body, kind } = req.body;
+      if (!body || !body.trim())
+        return res.status(400).json({ error: "本文が必要です" });
+      if (body.length > 12000)
+        return res.status(400).json({ error: "本文が長すぎます（12,000字まで）。記事を分割して推敲してください" });
+      const system = `あなたはnote記事の編集者です。${RULES}
+推敲の線引き（厳守）:
+- 書き手の事実・数字・体験は変えない、足さない。ない体験談を作らない
+- 文体と一人称は書き手のまま保つ。別人の文章にしない
+- 直すのは、構成の順番・言い回し・冗長さ・無料/有料の境目の置き方だけ
+- 保証表現や根拠のない数字は、指摘したうえで推敲版では弱める
+出力はJSONのみ。前後に説明を付けない。`;
+      const user = `ジャンル: ${genre || "（指定なし）"}
+記事の種類: ${kind === "paid" ? "有料記事" : "無料記事"}
+タイトル: ${title || "（未定）"}
+${research ? `\nこのジャンルの市場データ（実データ）:\n${research}\n` : ""}
+【下書き本文】
+${body}
+
+この下書きを分析して、推敲してください。
+
+JSON形式:
+{"checks":[{"point":"タイトル","mark":"ok または warn","comment":"指摘（市場データがあれば数字で比べる）"},{"point":"冒頭","mark":"","comment":""},{"point":"構成と境目","mark":"","comment":""},{"point":"悩みの深さ","mark":"","comment":""},{"point":"表現チェック","mark":"","comment":"保証表現・根拠のない数字があれば具体的に指す。なければ ok"}],"titleIdeas":["タイトル案1","タイトル案2","タイトル案3"],"openingRewrite":"冒頭（最初の5行程度）の書き直し案","revised":"推敲した全文（本文のみ。タイトルの再掲は不要）"}`;
+      const text = await callClaude(system, user, 8000);
+      const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      return res.status(200).json(json);
     }
 
     return res.status(400).json({ error: "unknown action" });

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>note記事 推敲ツール｜自分の記事を分析して直す</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", sans-serif; background:#fff; color:#33101f; }
+  main { padding:18px 16px 40px; max-width:720px; margin:0 auto; }
+  .head { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .logo { width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,#ff8fbe,#e14e86); display:flex; align-items:center; justify-content:center; font-size:25px; color:#fff; font-weight:900; flex:none; }
+  .head .name { font-size:20px; font-weight:700; }
+  .head .status { font-size:13px; color:#e14e86; margin-top:2px; }
+  .backlink { font-size:13px; margin-bottom:14px; }
+  .backlink a { color:#e14e86; text-decoration:none; font-weight:700; }
+  label { display:block; font-size:13px; font-weight:700; margin:14px 0 6px; }
+  input, textarea { width:100%; padding:12px; border:1px solid #f0c3d8; border-radius:10px; font-size:16px; background:#fff; color:#33101f; font-family:inherit; }
+  textarea { line-height:1.7; }
+  button { background:#e14e86; color:#fff; border:none; border-radius:10px; padding:13px 20px; font-size:16px; font-weight:700; width:100%; margin-top:16px; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  button.sub-btn { background:#fff; color:#e14e86; border:1.5px solid #e14e86; padding:9px 14px; font-size:14px; width:auto; margin-top:10px; }
+  .btnrow { display:flex; flex-wrap:wrap; gap:8px; }
+  .err { color:#c00; font-size:14px; margin-top:12px; white-space:pre-wrap; }
+  .note { color:#96677f; font-size:12px; margin-top:20px; line-height:1.7; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { width:auto; margin-top:0; background:#fff; color:#96677f; border:1.5px solid #f0c3d8; border-radius:999px; padding:7px 14px; font-size:14px; font-weight:700; }
+  .chip.on { background:#e14e86; color:#fff; border-color:#e14e86; }
+  .charcount { color:#96677f; font-size:12px; margin-top:4px; text-align:right; }
+
+  .card { background:#fdf0f5; border:1px solid #f0c3d8; border-radius:14px; padding:14px 16px; margin-bottom:14px; animation:fadein .45s ease; }
+  @keyframes fadein { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .card .ttl { display:flex; align-items:flex-start; gap:9px; font-size:16.5px; font-weight:700; line-height:1.5; }
+  .card .sub { font-size:13.5px; color:#96677f; margin:3px 0 0 28px; line-height:1.6; }
+  .mark { flex:none; width:19px; height:19px; border-radius:50%; margin-top:2px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; }
+  .mark.ok { background:#e14e86; color:#fff; }
+  .mark.spin { border:2.5px solid rgba(255,160,205,.35); border-top-color:#e14e86; background:transparent; animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .mark.warn { background:transparent; color:#e8a100; font-size:17px; width:auto; height:auto; }
+  .verb { color:#e14e86; font-size:13px; font-weight:700; letter-spacing:.06em; margin-bottom:8px; display:flex; align-items:baseline; gap:8px; }
+  .verb .vtitle { color:#33101f; font-size:16.5px; letter-spacing:0; }
+  .check { padding:9px 0; border-bottom:1px solid #f6d9e7; }
+  .check:last-child { border-bottom:none; }
+  .check .cp { font-weight:700; font-size:15px; display:flex; gap:8px; align-items:flex-start; }
+  .check .cc { color:#7c5568; font-size:13.5px; line-height:1.7; margin-top:3px; }
+  .idea { font-size:15.5px; line-height:1.6; padding:6px 0; display:flex; gap:8px; }
+  .idea .n { color:#96677f; flex:none; }
+  .body { white-space:pre-wrap; font-size:14px; line-height:1.8; background:#fff; border:1px solid #f6d9e7; border-radius:8px; padding:12px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div class="logo">✳</div>
+    <div>
+      <div class="name">note記事 推敲ツール</div>
+      <div class="status" id="status">● 待機中</div>
+    </div>
+  </div>
+  <div class="backlink"><a href="index.html">← ジェネレーターに戻る</a></div>
+
+  <label>ジャンル（任意・入れると市場の数字と比べて分析します）</label>
+  <input id="genre" placeholder="例：副業／転職／マッチングアプリ">
+  <label>記事の種類</label>
+  <div class="chips" id="kindChips">
+    <button type="button" class="chip on" data-v="free">無料記事</button>
+    <button type="button" class="chip" data-v="paid">有料記事</button>
+  </div>
+  <label>タイトル</label>
+  <input id="title" placeholder="今のタイトル（未定なら空でOK）">
+  <label>本文 *（下書きを貼り付け）</label>
+  <textarea id="body" rows="14" placeholder="推敲したい記事の本文を貼り付けてください"></textarea>
+  <div class="charcount" id="charcount">0字</div>
+  <button id="go">分析して推敲する</button>
+  <div class="err" id="err"></div>
+
+  <div id="flow" style="margin-top:18px"></div>
+
+  <p class="note">※ 推敲は「直す」だけです。あなたの事実・数字・体験は変えず、足しません。<br>
+  ※ 本文は12,000字まで。長い記事は分けて推敲してください。<br>
+  ※ 分析のたびにAPI料金が少し発生します。</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function setStatus(t) { $("status").textContent = "● " + t; }
+function scrollToEl(el) { if (el) window.scrollTo({ top: el.offsetTop - 10, behavior: "smooth" }); }
+function mkMark(state) {
+  const s = document.createElement("span");
+  if (state === "warn") { s.className = "mark warn"; s.textContent = "!"; return s; }
+  s.className = "mark " + (state === "ok" ? "ok" : "spin");
+  if (state === "ok") s.textContent = "✓";
+  return s;
+}
+function titleCard(titleText, subText) {
+  const card = document.createElement("div"); card.className = "card";
+  const t = document.createElement("div"); t.className = "ttl";
+  const m = mkMark("spin"); m.dataset.role = "mark";
+  const s = document.createElement("span"); s.textContent = titleText;
+  t.appendChild(m); t.appendChild(s); card.appendChild(t);
+  if (subText) { const d = document.createElement("div"); d.className = "sub"; d.dataset.role = "sub"; d.textContent = subText; card.appendChild(d); }
+  return card;
+}
+function finishCard(card, subText) {
+  const m = card.querySelector('[data-role="mark"]');
+  if (m) { m.className = "mark ok"; m.textContent = "✓"; }
+  if (subText) {
+    let d = card.querySelector('[data-role="sub"]');
+    if (!d) { d = document.createElement("div"); d.className = "sub"; d.dataset.role = "sub"; card.appendChild(d); }
+    d.textContent = subText;
+  }
+}
+function verbCard(verbText, titleText) {
+  const card = document.createElement("div"); card.className = "card";
+  const v = document.createElement("div"); v.className = "verb";
+  const vt = document.createElement("span"); vt.textContent = verbText;
+  const tt = document.createElement("span"); tt.className = "vtitle"; tt.textContent = titleText;
+  v.appendChild(vt); v.appendChild(tt); card.appendChild(v);
+  return card;
+}
+document.querySelectorAll(".chips").forEach(group => {
+  group.querySelectorAll(".chip").forEach(ch => {
+    ch.onclick = () => { group.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); ch.classList.add("on"); };
+  });
+});
+function kindVal() { const el = document.querySelector("#kindChips .chip.on"); return el ? el.dataset.v : "free"; }
+$("body").addEventListener("input", () => { $("charcount").textContent = $("body").value.length.toLocaleString("ja-JP") + "字"; });
+
+/* 保存（ジェネレーターと共通の保存先） */
+const LS_KEY = "nag_saved_v1";
+function loadSaved() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch(e) { return []; } }
+function storeSaved(list) { localStorage.setItem(LS_KEY, JSON.stringify(list)); }
+function downloadText(filename, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function safeName(s) { return (s || "article").replace(/[\\/:*?"<>|]/g, "").slice(0, 40) || "article"; }
+
+async function apiGenerate(body) {
+  const r = await fetch("/api/generate", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "エラーが発生しました");
+  return j;
+}
+async function apiResearch(theme) {
+  const r = await fetch("/api/research", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({ theme }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "リサーチでエラーが発生しました");
+  return j;
+}
+
+$("go").onclick = async () => {
+  const bodyText = $("body").value.trim();
+  if (!bodyText) { $("err").textContent = "本文を貼り付けてください"; return; }
+  if (bodyText.length > 12000) { $("err").textContent = "本文が12,000字を超えています。分けて推敲してください"; return; }
+  $("err").textContent = ""; $("go").disabled = true;
+  $("flow").innerHTML = "";
+  setStatus("作業中…");
+  try {
+    let researchText = "";
+    const genre = $("genre").value.trim();
+    if (genre) {
+      const rc = titleCard("市場を調べる", "ジャンル「" + genre + "」の価格帯・タイトル傾向");
+      $("flow").appendChild(rc); scrollToEl(rc);
+      const rd = await apiResearch(genre);
+      researchText = rd.summaryText || "";
+      finishCard(rc, `類似記事 ${rd.stats.total}件／有料の価格の中央値 ${rd.stats.priceMedian === null ? "―" : rd.stats.priceMedian.toLocaleString("ja-JP") + "円"}`);
+    }
+    const ac = titleCard("下書きを分析する", "タイトル・冒頭・構成・悩みの深さ・表現チェック");
+    $("flow").appendChild(ac); scrollToEl(ac);
+    const r = await apiGenerate({ action:"review", genre, title: $("title").value.trim(), body: bodyText, kind: kindVal(), research: researchText });
+    finishCard(ac, "分析が終わりました");
+
+    const cc = verbCard("分析", "直すところ");
+    (r.checks || []).forEach(ch => {
+      const d = document.createElement("div"); d.className = "check";
+      const p = document.createElement("div"); p.className = "cp";
+      p.appendChild(mkMark(ch.mark === "warn" ? "warn" : "ok"));
+      const ps = document.createElement("span"); ps.textContent = ch.point; p.appendChild(ps);
+      d.appendChild(p);
+      const c = document.createElement("div"); c.className = "cc"; c.textContent = ch.comment; d.appendChild(c);
+      cc.appendChild(d);
+    });
+    $("flow").appendChild(cc); scrollToEl(cc);
+
+    const ic = verbCard("推敲", "タイトル案と冒頭");
+    (r.titleIdeas || []).forEach((t, i) => {
+      const d = document.createElement("div"); d.className = "idea";
+      const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1);
+      const s = document.createElement("span"); s.textContent = t;
+      d.appendChild(n); d.appendChild(s); ic.appendChild(d);
+    });
+    if (r.openingRewrite) {
+      const h = document.createElement("div"); h.className = "verb"; h.style.marginTop = "12px";
+      h.textContent = "冒頭の書き直し案";
+      ic.appendChild(h);
+      const b = document.createElement("div"); b.className = "body"; b.style.display = "block"; b.textContent = r.openingRewrite;
+      ic.appendChild(b);
+    }
+    $("flow").appendChild(ic); scrollToEl(ic);
+
+    if (r.revised) {
+      const vc = verbCard("推敲", "直した全文");
+      const b = document.createElement("div"); b.className = "body"; b.style.display = "block";
+      const newTitle = (r.titleIdeas && r.titleIdeas[0]) || $("title").value.trim() || "推敲した記事";
+      b.textContent = newTitle + "\n\n" + r.revised;
+      vc.appendChild(b);
+      const row = document.createElement("div"); row.className = "btnrow";
+      const cp = document.createElement("button"); cp.className = "sub-btn"; cp.textContent = "全文をコピー";
+      cp.onclick = () => navigator.clipboard.writeText(b.textContent);
+      const dl = document.createElement("button"); dl.className = "sub-btn"; dl.textContent = "ダウンロード";
+      dl.onclick = () => downloadText(safeName(newTitle) + ".md", b.textContent);
+      const sv = document.createElement("button"); sv.className = "sub-btn"; sv.textContent = "保存する";
+      sv.onclick = () => {
+        const list = loadSaved();
+        list.unshift({ id: Date.now() + "", savedAt: Date.now(), theme: genre || newTitle, kind: kindVal(), title: newTitle, price: null, body: r.revised });
+        storeSaved(list); sv.textContent = "保存しました（ジェネレーターの保存一覧に出ます）"; sv.disabled = true;
+      };
+      row.appendChild(cp); row.appendChild(dl); row.appendChild(sv);
+      vc.appendChild(row);
+      $("flow").appendChild(vc); scrollToEl(vc);
+    }
+    setStatus("完了");
+  } catch(e) { $("err").textContent = e.message; setStatus("待機中"); }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>
