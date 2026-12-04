@@ -6,76 +6,94 @@
 <title>note記事ジェネレーター｜テーマを入れるだけ</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin:0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; background:#fff; color:#222; }
-  header { padding:20px 16px 8px; }
-  h1 { font-size:20px; margin:0 0 4px; }
-  .sub { color:#888; font-size:13px; }
-  main { padding:16px; max-width:720px; margin:0 auto; }
-  label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
-  input, textarea { width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:16px; }
-  button { background:#e14e86; color:#fff; border:none; border-radius:10px; padding:13px 20px; font-size:16px; font-weight:700; width:100%; margin-top:18px; }
+  body { margin:0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", sans-serif; background:#fff; color:#33101f; }
+  main { padding:18px 16px 40px; max-width:720px; margin:0 auto; }
+  .head { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+  .logo { width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,#ff8fbe,#e14e86); display:flex; align-items:center; justify-content:center; font-size:25px; color:#fff; font-weight:900; flex:none; }
+  .head .name { font-size:20px; font-weight:700; }
+  .head .status { font-size:13px; color:#e14e86; margin-top:2px; }
+  label { display:block; font-size:13px; font-weight:700; margin:14px 0 6px; }
+  input, textarea { width:100%; padding:12px; border:1px solid #f0c3d8; border-radius:10px; font-size:16px; background:#fff; color:#33101f; font-family:inherit; }
+  textarea { line-height:1.7; }
+  button { background:#e14e86; color:#fff; border:none; border-radius:10px; padding:13px 20px; font-size:16px; font-weight:700; width:100%; margin-top:16px; cursor:pointer; }
   button:disabled { opacity:.5; }
   button.sub-btn { background:#fff; color:#e14e86; border:1.5px solid #e14e86; padding:9px 14px; font-size:14px; width:auto; margin-top:10px; }
-  .concept { background:#fdf0f5; border-radius:10px; padding:12px 14px; font-size:14px; margin:20px 0 4px; }
-  h2 { font-size:16px; margin:24px 0 8px; }
-  .card { border:1px solid #eee; border-radius:12px; padding:14px; margin-bottom:12px; }
-  .card .ttl { font-weight:700; font-size:15px; }
-  .card .sum { color:#666; font-size:13px; margin-top:4px; }
-  .card .price { color:#e14e86; font-size:13px; font-weight:700; margin-top:4px; }
-  .body { white-space:pre-wrap; font-size:14px; line-height:1.8; background:#fafafa; border-radius:8px; padding:12px; margin-top:10px; display:none; }
-  .err { color:#c00; font-size:14px; margin-top:12px; }
-  .note { color:#999; font-size:12px; margin-top:16px; line-height:1.7; }
-  .meta { color:#999; font-size:12px; margin-top:4px; }
+  button.go-btn { width:auto; margin-top:10px; padding:9px 18px; font-size:14px; }
+  .btnrow { display:flex; flex-wrap:wrap; gap:8px; }
+  .err { color:#c00; font-size:14px; margin-top:12px; white-space:pre-wrap; }
+  .note { color:#96677f; font-size:12px; margin-top:20px; line-height:1.7; }
+
+  /* ===== 工程カード（動画と同じ見た目） ===== */
+  .card { background:#fdf0f5; border:1px solid #f0c3d8; border-radius:14px; padding:14px 16px; margin-bottom:14px; animation:fadein .45s ease; }
+  @keyframes fadein { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .card .ttl { display:flex; align-items:flex-start; gap:9px; font-size:16.5px; font-weight:700; line-height:1.5; }
+  .card .sub { font-size:13.5px; color:#96677f; margin:3px 0 0 28px; line-height:1.6; }
+  .mark { flex:none; width:19px; height:19px; border-radius:50%; margin-top:2px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; }
+  .mark.ok { background:#e14e86; color:#fff; }
+  .mark.spin { border:2.5px solid rgba(255,160,205,.35); border-top-color:#e14e86; background:transparent; animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .verb { color:#e14e86; font-size:13px; font-weight:700; letter-spacing:.06em; margin-bottom:8px; display:flex; align-items:baseline; gap:8px; }
+  .verb .vtitle { color:#33101f; font-size:16.5px; letter-spacing:0; }
+  .count { margin-left:auto; color:#96677f; font-size:14px; font-weight:400; }
+  .ritem { font-size:14px; padding:8px 0; border-bottom:1px solid #f6d9e7; line-height:1.6; }
+  .ritem:last-child { border-bottom:none; }
+  .ritem a { color:#e14e86; text-decoration:none; font-weight:700; }
+  .rmeta { color:#96677f; font-size:12.5px; }
+  .statline { font-size:14px; line-height:2.0; }
+  .item { padding:10px 0; border-bottom:1px solid #f6d9e7; animation:fadein .4s ease; }
+  .item:last-child { border-bottom:none; }
+  .item .it-ttl { font-weight:700; font-size:15.5px; line-height:1.55; display:flex; gap:8px; }
+  .item .it-ttl .n { color:#96677f; flex:none; }
+  .item .it-sum { color:#7c5568; font-size:13px; margin-top:4px; line-height:1.65; }
+  .item .it-price { color:#c77400; font-size:13.5px; font-weight:700; margin-top:4px; }
+  .body { white-space:pre-wrap; font-size:14px; line-height:1.8; background:#fff; border:1px solid #f6d9e7; border-radius:8px; padding:12px; margin-top:10px; display:none; }
+  .concept { font-size:15px; line-height:1.7; }
   .badge { display:inline-block; font-size:11px; font-weight:700; border-radius:6px; padding:2px 8px; margin-right:6px; }
   .badge.free { background:#e8f5e9; color:#2e7d32; }
-  .badge.paid { background:#fdf0f5; color:#e14e86; }
-  .btnrow { display:flex; flex-wrap:wrap; gap:8px; }
-  .btnrow .sub-btn { margin-top:10px; }
-  .ritem { font-size:13px; padding:8px 0; border-bottom:1px solid #f3f3f3; line-height:1.6; }
-  .ritem a { color:#e14e86; text-decoration:none; font-weight:600; }
-  .rstats { background:#f7f7f7; border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.9; margin-top:12px; }
-  textarea { line-height:1.7; }
+  .badge.paid { background:#fff; color:#e14e86; border:1px solid #f0c3d8; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { width:auto; margin-top:0; background:#fff; color:#96677f; border:1.5px solid #f0c3d8; border-radius:999px; padding:7px 14px; font-size:14px; font-weight:700; }
+  .chip.on { background:#e14e86; color:#fff; border-color:#e14e86; }
+  h2.saved-h { font-size:16.5px; margin:26px 0 10px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>note記事ジェネレーター</h1>
-  <div class="sub">テーマを入れる → 競合記事を見る →「作り直す」か「これでいく」→ 分析 → 悩みの掘り下げ（誰の・どんな悩みか、直せる）→ 方向性（直せる）→ 無料note3記事＋有料note7記事の企画と本文を作ります</div>
-</header>
 <main>
-  <label>テーマ *</label>
-  <input id="theme" placeholder="例：マッチングアプリに疲れた30代女性の立て直し方">
-  <label>誰向け（任意）</label>
-  <input id="audience" placeholder="例：アプリで既読スルーされて自信をなくしている人">
+  <div class="head">
+    <div class="logo">✳</div>
+    <div>
+      <div class="name">note記事ジェネレーター</div>
+      <div class="status" id="status">● 待機中</div>
+    </div>
+  </div>
+
+  <label>ジャンル・テーマ *（短い言葉で）</label>
+  <input id="genre" placeholder="例：マッチングアプリ／副業／年子育児">
+  <label>誰に向けて *</label>
+  <div class="chips" id="ageChips">
+    <button type="button" class="chip" data-v="10代">10代</button>
+    <button type="button" class="chip" data-v="20代">20代</button>
+    <button type="button" class="chip on" data-v="30代">30代</button>
+    <button type="button" class="chip" data-v="40代">40代</button>
+    <button type="button" class="chip" data-v="50代">50代</button>
+    <button type="button" class="chip" data-v="60代以上">60代以上</button>
+    <button type="button" class="chip" data-v="">指定なし</button>
+  </div>
+  <div class="chips" id="sexChips" style="margin-top:8px">
+    <button type="button" class="chip on" data-v="女性">女性</button>
+    <button type="button" class="chip" data-v="男性">男性</button>
+    <button type="button" class="chip" data-v="">どちらでも</button>
+  </div>
+  <label>その人の状況・悩み</label>
+  <input id="situation" placeholder="例：アプリに疲れてやめたいけど、結婚はしたい">
+  <label>自分の素材・伝えたいこと（任意）</label>
+  <textarea id="material" rows="3" placeholder="例：自分の経験、実績、読者に言いたいこと"></textarea>
   <label>名義・文体（任意）</label>
   <input id="persona" placeholder="例：一人称「私」、やわらかい敬語">
   <button id="go">リサーチする（類似記事を調べる）</button>
   <div class="err" id="err"></div>
 
-  <div id="research"></div>
-
-  <div id="choicebox" style="display:none">
-    <div class="btnrow">
-      <button class="sub-btn" id="redoBtn">テーマを作り直す</button>
-      <button id="goBtn" style="width:auto;margin-top:10px;padding:9px 18px;font-size:14px">これでいく（分析と方向性へ）</button>
-    </div>
-  </div>
-
-  <div id="analysis"></div>
-
-  <div id="painsbox" style="display:none">
-    <h2>悩みの掘り下げ（誰の・どんな悩みか。直したいところは書き直してOK）</h2>
-    <textarea id="pains" rows="14"></textarea>
-    <button id="painsBtn">この悩みで方向性を作る</button>
-  </div>
-
-  <div id="dirbox" style="display:none">
-    <h2>方向性（直したいところは書き直してOK）</h2>
-    <textarea id="direction" rows="12"></textarea>
-    <button id="planBtn">この方向性で企画を作る（無料3＋有料7）</button>
-  </div>
-
-  <div id="result"></div>
+  <div id="flow" style="margin-top:18px"></div>
 
   <div id="saved"></div>
 
@@ -84,7 +102,47 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
+const delay = ms => new Promise(r => setTimeout(r, ms));
 let plan = null;
+let researchData = null;
+
+function setStatus(t) { $("status").textContent = "● " + t; }
+function scrollToEl(el) { if (el) window.scrollTo({ top: el.offsetTop - 10, behavior: "smooth" }); }
+function mkMark(state) {
+  const s = document.createElement("span");
+  s.className = "mark " + (state === "ok" ? "ok" : "spin");
+  if (state === "ok") s.textContent = "✓";
+  return s;
+}
+function stepCard(verbText, titleText) {
+  const card = document.createElement("div"); card.className = "card";
+  if (verbText) {
+    const v = document.createElement("div"); v.className = "verb";
+    v.innerHTML = "";
+    const vt = document.createElement("span"); vt.textContent = verbText;
+    const tt = document.createElement("span"); tt.className = "vtitle"; tt.textContent = titleText;
+    v.appendChild(vt); v.appendChild(tt); card.appendChild(v);
+  }
+  return card;
+}
+function titleCard(titleText, subText) {
+  const card = document.createElement("div"); card.className = "card";
+  const t = document.createElement("div"); t.className = "ttl";
+  const m = mkMark("spin"); m.dataset.role = "mark";
+  const s = document.createElement("span"); s.textContent = titleText;
+  t.appendChild(m); t.appendChild(s); card.appendChild(t);
+  if (subText) { const d = document.createElement("div"); d.className = "sub"; d.dataset.role = "sub"; d.textContent = subText; card.appendChild(d); }
+  return card;
+}
+function finishCard(card, subText) {
+  const m = card.querySelector('[data-role="mark"]');
+  if (m) { m.className = "mark ok"; m.textContent = "✓"; }
+  if (subText) {
+    let d = card.querySelector('[data-role="sub"]');
+    if (!d) { d = document.createElement("div"); d.className = "sub"; d.dataset.role = "sub"; card.appendChild(d); }
+    d.textContent = subText;
+  }
+}
 
 /* ===== 保存機能（このブラウザの中に保存） ===== */
 const LS_KEY = "nag_saved_v1";
@@ -102,15 +160,18 @@ function renderSaved() {
   const box = $("saved"); box.innerHTML = "";
   const list = loadSaved();
   if (!list.length) return;
-  const h = document.createElement("h2"); h.textContent = "保存済み記事（" + list.length + "件）"; box.appendChild(h);
-  const note = document.createElement("div"); note.className = "meta";
+  const h = document.createElement("h2"); h.className = "saved-h"; h.textContent = "保存済み記事（" + list.length + "件）"; box.appendChild(h);
+  const note = document.createElement("div"); note.className = "rmeta";
   note.textContent = "※ 保存先はこのブラウザの中です。別の端末では見られません。"; box.appendChild(note);
   list.forEach(item => {
-    const card = document.createElement("div"); card.className = "card";
+    const card = document.createElement("div"); card.className = "card"; card.style.marginTop = "10px";
     const badge = item.kind === "paid" ? '<span class="badge paid">有料</span>' : '<span class="badge free">無料</span>';
-    card.innerHTML = `<div class="ttl">${badge}<span class="t"></span></div><div class="meta"></div>`;
-    card.querySelector(".t").textContent = item.title;
-    card.querySelector(".meta").textContent = "テーマ：" + item.theme + " ／ " + new Date(item.savedAt).toLocaleString("ja-JP");
+    const head = document.createElement("div"); head.style.fontWeight = "700"; head.style.fontSize = "15px"; head.style.lineHeight = "1.55";
+    head.innerHTML = badge; const ts = document.createElement("span"); ts.textContent = item.title; head.appendChild(ts);
+    card.appendChild(head);
+    const meta = document.createElement("div"); meta.className = "rmeta";
+    meta.textContent = "テーマ：" + item.theme + " ／ " + new Date(item.savedAt).toLocaleString("ja-JP");
+    card.appendChild(meta);
     const bodyDiv = document.createElement("div"); bodyDiv.className = "body"; bodyDiv.textContent = item.title + "\n\n" + item.body;
     const row = document.createElement("div"); row.className = "btnrow";
     const mkBtn = (label, fn) => { const b = document.createElement("button"); b.className = "sub-btn"; b.textContent = label; b.onclick = fn; row.appendChild(b); return b; };
@@ -125,58 +186,97 @@ function renderSaved() {
   });
 }
 
+/* ===== 入力の合成（細分化した欄 → テーマ／誰向け／名義） ===== */
+function chipVal(id) { const el = document.querySelector("#" + id + " .chip.on"); return el ? el.dataset.v : ""; }
+function getTheme() {
+  const g = $("genre").value.trim(), s = $("situation").value.trim();
+  return (g + " " + s).trim();
+}
+function getAudience() {
+  const parts = [chipVal("ageChips"), chipVal("sexChips"), $("situation").value.trim()].filter(Boolean);
+  return parts.join("、");
+}
+function getPersona() {
+  const p = $("persona").value.trim(), m = $("material").value.trim();
+  return (p + (m ? "\n書き手の素材・伝えたいこと：" + m : "")).trim();
+}
+document.querySelectorAll(".chips").forEach(group => {
+  group.querySelectorAll(".chip").forEach(ch => {
+    ch.onclick = () => { group.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); ch.classList.add("on"); };
+  });
+});
+
+/* ===== API ===== */
 async function api(body) {
   const r = await fetch("/api/generate", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "エラーが発生しました");
   return j;
 }
-
-let researchData = null;
-
 async function apiResearch(theme) {
   const r = await fetch("/api/research", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({ theme }) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "リサーチでエラーが発生しました");
   return j;
 }
-
 function yen(n) { return n === null || n === undefined ? "―" : n.toLocaleString("ja-JP") + "円"; }
 
-function renderResearch() {
-  // 第1段階：競合記事だけを見せる（判断は「このテーマで入るかどうか」）
-  const box = $("research"); box.innerHTML = "";
-  const s = researchData.stats;
-  const h = document.createElement("h2"); h.textContent = "競合記事（反応が多い順）"; box.appendChild(h);
-  const mini = document.createElement("div"); mini.className = "meta";
-  mini.textContent = `類似記事 ${s.total}件（有料${s.paidCount}件・無料${s.freeCount}件）／有料の価格の中央値 ${yen(s.priceMedian)}`;
-  box.appendChild(mini);
-  if (researchData.queriesUsed && researchData.queriesUsed.length > 1) {
-    const q = document.createElement("div"); q.className = "meta";
-    q.textContent = "検索に使った言葉：" + researchData.queriesUsed.join(" ／ ");
-    box.appendChild(q);
-  }
-  if (s.total === 0) {
-    const z = document.createElement("div"); z.className = "err";
-    z.textContent = "類似記事が見つかりませんでした。テーマを短いキーワード（2〜3語）にすると見つかりやすくなります。";
-    box.appendChild(z);
-  }
-  researchData.top.forEach(a => {
-    const d = document.createElement("div"); d.className = "ritem";
-    const link = a.url ? `<a href="${a.url}" target="_blank" rel="noopener"></a>` : "<span></span>";
-    d.innerHTML = link + `<span class="meta"> ／ ${a.price ? a.price.toLocaleString("ja-JP") + "円" : "無料"} ／ スキ${a.likes}${a.author ? " ／ " + a.author : ""}</span>`;
-    (a.url ? d.querySelector("a") : d.querySelector("span")).textContent = a.title;
-    box.appendChild(d);
-  });
-  const n = document.createElement("div"); n.className = "meta"; n.textContent = researchData.note; box.appendChild(n);
-}
+/* ===== 工程1：リサーチ ===== */
+$("go").onclick = async () => {
+  const theme = getTheme();
+  if (!$("genre").value.trim()) { $("err").textContent = "ジャンル・テーマを入れてください"; return; }
+  $("err").textContent = ""; $("go").disabled = true;
+  $("flow").innerHTML = ""; researchData = null; plan = null;
+  setStatus("作業中…");
+  const card = titleCard("競合noteを調べる", "価格帯・タイトルの傾向・スキの数");
+  $("flow").appendChild(card); scrollToEl(card);
+  try {
+    researchData = await apiResearch(theme);
+    const s = researchData.stats;
+    finishCard(card, `類似記事 ${s.total}件（有料${s.paidCount}件・無料${s.freeCount}件）／有料の価格の中央値 ${yen(s.priceMedian)}`);
+    if (researchData.queriesUsed && researchData.queriesUsed.length > 1) {
+      const q = document.createElement("div"); q.className = "sub";
+      q.textContent = "検索に使った言葉：" + researchData.queriesUsed.join(" ／ ");
+      card.appendChild(q);
+    }
+    if (s.total === 0) {
+      const z = document.createElement("div"); z.className = "err";
+      z.textContent = "類似記事が見つかりませんでした。テーマを短いキーワード（2〜3語）にすると見つかりやすくなります。";
+      card.appendChild(z);
+    }
+    researchData.top.forEach(a => {
+      const d = document.createElement("div"); d.className = "ritem";
+      if (a.url) { const l = document.createElement("a"); l.href = a.url; l.target = "_blank"; l.rel = "noopener"; l.textContent = a.title; d.appendChild(l); }
+      else { const sp = document.createElement("span"); sp.style.fontWeight = "700"; sp.textContent = a.title; d.appendChild(sp); }
+      const m = document.createElement("span"); m.className = "rmeta";
+      m.textContent = ` ／ ${a.price ? a.price.toLocaleString("ja-JP") + "円" : "無料"} ／ スキ${a.likes}${a.author ? " ／ " + a.author : ""}`;
+      d.appendChild(m); card.appendChild(d);
+    });
+    const n = document.createElement("div"); n.className = "rmeta"; n.style.marginTop = "8px"; n.textContent = researchData.note; card.appendChild(n);
+    // ゲート：作り直す／これでいく
+    const row = document.createElement("div"); row.className = "btnrow";
+    const redo = document.createElement("button"); redo.className = "sub-btn"; redo.textContent = "テーマを作り直す";
+    redo.onclick = () => {
+      researchData = null; plan = null;
+      $("flow").innerHTML = ""; setStatus("待機中");
+      $("genre").scrollIntoView({ behavior: "smooth" }); $("genre").focus();
+    };
+    const go2 = document.createElement("button"); go2.className = "go-btn"; go2.textContent = "これでいく（分析と悩みへ）";
+    go2.onclick = () => startAnalysis(go2, card);
+    row.appendChild(redo); row.appendChild(go2); card.appendChild(row);
+    scrollToEl(card);
+  } catch(e) { $("err").textContent = e.message; setStatus("待機中"); }
+  $("go").disabled = false;
+};
 
-function renderAnalysis() {
-  // 第2段階：「これでいく」を押した後に、分析の詳細を出す
-  const box = $("analysis"); box.innerHTML = "";
+/* ===== 工程2：分析 → 工程3：悩みの掘り下げ ===== */
+async function startAnalysis(go2, researchCard) {
+  const theme = getTheme();
+  $("err").textContent = ""; go2.disabled = true; go2.textContent = "分析しています…";
+  setStatus("作業中…");
   const s = researchData.stats;
-  const h = document.createElement("h2"); h.textContent = "分析"; box.appendChild(h);
-  const st = document.createElement("div"); st.className = "rstats";
+  const card = stepCard("調べる", "分析");
+  const st = document.createElement("div"); st.className = "statline";
   const b = s.priceBands;
   st.innerHTML =
     `取得した記事：<b>${s.total}件</b>（有料${s.paidCount}件・無料${s.freeCount}件）<br>` +
@@ -185,110 +285,111 @@ function renderAnalysis() {
     `スキ：中央値 ${s.likesMedian}／最大 ${s.likesMax}（スキは販売数ではありません）<br>` +
     `タイトル：平均${s.titleAvgLength}字／数字入り ${s.titlesWithNumbers}/${s.total}件／疑問形 ${s.titlesWithQuestion}/${s.total}件<br>` +
     `タイトルによく出る言葉：${s.hookWords.map(x => `${x.word}（${x.count}件）`).join("、") || "なし"}`;
-  box.appendChild(st);
+  card.appendChild(st);
+  $("flow").appendChild(card); scrollToEl(card);
+  try {
+    const pCard = titleCard("読者の悩みを掘り下げる", "誰の・どんな悩みか（奥の気持ち・本当の怖さまで）");
+    $("flow").appendChild(pCard); scrollToEl(pCard);
+    const p = await api({ action:"pains", theme, audience:getAudience(), persona:getPersona(), research: researchData.summaryText });
+    finishCard(pCard, "直したいところは、下の欄で書き直せます");
+    const ta = document.createElement("textarea"); ta.id = "pains"; ta.rows = 14; ta.value = p.pains; ta.style.marginTop = "10px";
+    pCard.appendChild(ta);
+    const btn = document.createElement("button"); btn.textContent = "この悩みで方向性を作る";
+    btn.onclick = () => startDirection(btn, pCard);
+    pCard.appendChild(btn);
+    scrollToEl(pCard);
+    go2.textContent = "分析と悩みを表示しました";
+  } catch(e) { $("err").textContent = e.message; go2.disabled = false; go2.textContent = "これでいく（分析と悩みへ）"; }
 }
 
-$("go").onclick = async () => {
-  const theme = $("theme").value.trim();
-  if (!theme) { $("err").textContent = "テーマを入れてください"; return; }
-  $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "リサーチ中…";
-  $("research").innerHTML = ""; $("analysis").innerHTML = ""; $("choicebox").style.display = "none";
-  $("painsbox").style.display = "none"; $("dirbox").style.display = "none"; $("result").innerHTML = "";
+/* ===== 工程4：方向性 ===== */
+async function startDirection(btn, pCard) {
+  const theme = getTheme();
+  $("err").textContent = ""; btn.disabled = true; btn.textContent = "方向性を作っています…";
+  setStatus("作業中…");
   try {
-    researchData = await apiResearch(theme);
-    renderResearch();
-    $("choicebox").style.display = "block";
-    $("choicebox").scrollIntoView({ behavior: "smooth" });
-  } catch(e) { $("err").textContent = e.message; }
-  $("go").disabled = false; $("go").textContent = "リサーチする（類似記事を調べる）";
-};
+    const d = await api({ action:"direction", theme, audience:getAudience(), persona:getPersona(), research: researchData ? researchData.summaryText : "", pains: $("pains").value });
+    const card = titleCard("方向性を決める", "直したいところは、下の欄で書き直せます");
+    finishCard(card, "この方向性で、無料3＋有料7の企画を作ります");
+    const ta = document.createElement("textarea"); ta.id = "direction"; ta.rows = 12; ta.value = d.direction; ta.style.marginTop = "10px";
+    card.appendChild(ta);
+    const pb = document.createElement("button"); pb.textContent = "この方向性で企画を作る（無料3＋有料7）";
+    pb.onclick = () => startPlan(pb);
+    card.appendChild(pb);
+    $("flow").appendChild(card); scrollToEl(card);
+    btn.textContent = "方向性を表示しました";
+  } catch(e) { $("err").textContent = e.message; btn.disabled = false; btn.textContent = "この悩みで方向性を作る"; }
+}
 
-$("redoBtn").onclick = () => {
-  // テーマを作り直す：入力欄に戻る（リサーチ結果は消す）
-  researchData = null;
-  $("research").innerHTML = ""; $("analysis").innerHTML = ""; $("choicebox").style.display = "none";
-  $("painsbox").style.display = "none"; $("dirbox").style.display = "none"; $("result").innerHTML = "";
-  $("theme").scrollIntoView({ behavior: "smooth" });
-  $("theme").focus();
-};
-
-$("goBtn").onclick = async () => {
-  const theme = $("theme").value.trim();
-  $("err").textContent = ""; $("goBtn").disabled = true; $("goBtn").textContent = "分析と悩みの掘り下げを作っています…";
+/* ===== 工程5：企画（1本ずつ積み上がる） ===== */
+async function startPlan(pb) {
+  const theme = getTheme();
+  $("err").textContent = ""; pb.disabled = true; pb.textContent = "企画を作っています…";
+  setStatus("作業中…");
   try {
-    renderAnalysis();
-    const p = await api({ action:"pains", theme, audience:$("audience").value, persona:$("persona").value, research: researchData.summaryText });
-    $("pains").value = p.pains;
-    $("choicebox").style.display = "none";
-    $("painsbox").style.display = "block";
-    $("analysis").scrollIntoView({ behavior: "smooth" });
-  } catch(e) { $("err").textContent = e.message; }
-  $("goBtn").disabled = false; $("goBtn").textContent = "これでいく（分析と方向性へ）";
-};
+    plan = await api({ action:"outline", theme, audience:getAudience(), persona:getPersona(), research: researchData ? researchData.summaryText : "", pains: $("pains") ? $("pains").value : "", direction: $("direction").value });
+    pb.textContent = "企画を表示しました";
+    const cc = document.createElement("div"); cc.className = "card";
+    const t = document.createElement("div"); t.className = "ttl";
+    t.appendChild(mkMark("ok"));
+    const sp = document.createElement("span"); sp.textContent = "企画を絞りました"; t.appendChild(sp); cc.appendChild(t);
+    const c = document.createElement("div"); c.className = "sub concept"; c.style.margin = "6px 0 0 28px"; c.textContent = plan.concept; cc.appendChild(c);
+    $("flow").appendChild(cc); scrollToEl(cc);
+    await renderPlanGroup(plan.free, "free", "無料noteの企画");
+    await renderPlanGroup(plan.paid, "paid", "有料noteの企画");
+    setStatus("完了");
+  } catch(e) { $("err").textContent = e.message; pb.disabled = false; pb.textContent = "この方向性で企画を作る（無料3＋有料7）"; setStatus("待機中"); }
+}
 
-$("painsBtn").onclick = async () => {
-  const theme = $("theme").value.trim();
-  $("err").textContent = ""; $("painsBtn").disabled = true; $("painsBtn").textContent = "方向性を作っています…";
-  try {
-    const d = await api({ action:"direction", theme, audience:$("audience").value, persona:$("persona").value, research: researchData ? researchData.summaryText : "", pains: $("pains").value });
-    $("direction").value = d.direction;
-    $("dirbox").style.display = "block";
-    $("dirbox").scrollIntoView({ behavior: "smooth" });
-  } catch(e) { $("err").textContent = e.message; }
-  $("painsBtn").disabled = false; $("painsBtn").textContent = "この悩みで方向性を作る";
-};
+async function renderPlanGroup(items, kind, label) {
+  const card = stepCard("組む", label);
+  const cnt = document.createElement("span"); cnt.className = "count"; cnt.textContent = "0/" + items.length;
+  card.querySelector(".verb").appendChild(cnt);
+  const list = document.createElement("div"); card.appendChild(list);
+  $("flow").appendChild(card); scrollToEl(card);
+  for (let i = 0; i < items.length; i++) {
+    await delay(300);
+    list.appendChild(buildArticleItem(items[i], kind, i));
+    cnt.textContent = (i + 1) + "/" + items.length;
+    scrollToEl(card);
+  }
+}
 
-$("planBtn").onclick = async () => {
-  const theme = $("theme").value.trim();
-  $("err").textContent = ""; $("planBtn").disabled = true; $("planBtn").textContent = "企画を作成中…";
-  try {
-    plan = await api({ action:"outline", theme, audience:$("audience").value, persona:$("persona").value, research: researchData ? researchData.summaryText : "", pains: $("pains") ? $("pains").value : "", direction: $("direction").value });
-    render();
-    $("result").scrollIntoView({ behavior: "smooth" });
-  } catch(e) { $("err").textContent = e.message; }
-  $("planBtn").disabled = false; $("planBtn").textContent = "この方向性で企画を作る（無料3＋有料7）";
-};
-
-function render() {
-  const box = $("result"); box.innerHTML = "";
-  const c = document.createElement("div"); c.className = "concept"; c.textContent = "コンセプト：" + plan.concept; box.appendChild(c);
-  const mk = (items, kind, label) => {
-    const h = document.createElement("h2"); h.textContent = label; box.appendChild(h);
-    items.forEach((it, i) => {
-      const card = document.createElement("div"); card.className = "card";
-      card.innerHTML = `<div class="ttl"></div><div class="sum"></div>` + (it.price ? `<div class="price">価格の目安：${it.price}円</div>` : "");
-      card.querySelector(".ttl").textContent = it.title;
-      card.querySelector(".sum").textContent = it.summary;
-      const btn = document.createElement("button"); btn.className = "sub-btn"; btn.textContent = "本文を生成";
-      const bodyDiv = document.createElement("div"); bodyDiv.className = "body";
-      btn.onclick = async () => {
-        if (bodyDiv.style.display === "block") { bodyDiv.style.display = "none"; btn.textContent = "本文を表示"; return; }
-        if (bodyDiv.dataset.done) { bodyDiv.style.display = "block"; btn.textContent = "本文を隠す"; return; }
-        btn.disabled = true; btn.textContent = "生成中…";
-        try {
-          const r = await api({ action:"article", theme:$("theme").value, audience:$("audience").value, persona:$("persona").value, kind, title: it.title, summary: it.summary });
-          bodyDiv.textContent = it.title + "\n\n" + r.body; bodyDiv.dataset.done = "1"; bodyDiv.style.display = "block"; btn.textContent = "本文を隠す";
-          const cp = document.createElement("button"); cp.className = "sub-btn"; cp.textContent = "本文をコピー";
-          cp.onclick = () => navigator.clipboard.writeText(bodyDiv.textContent);
-          card.appendChild(cp);
-          const sv = document.createElement("button"); sv.className = "sub-btn"; sv.textContent = "保存する";
-          sv.onclick = () => {
-            const list = loadSaved();
-            list.unshift({ id: Date.now() + "", savedAt: Date.now(), theme: $("theme").value, kind, title: it.title, price: it.price || null, body: r.body });
-            storeSaved(list); renderSaved(); sv.textContent = "保存しました"; sv.disabled = true;
-          };
-          card.appendChild(sv);
-          const dl = document.createElement("button"); dl.className = "sub-btn"; dl.textContent = "ダウンロード";
-          dl.onclick = () => downloadText(safeName(it.title) + ".md", it.title + "\n\n" + r.body);
-          card.appendChild(dl);
-        } catch(e) { $("err").textContent = e.message; btn.textContent = "本文を生成"; }
-        btn.disabled = false;
+function buildArticleItem(it, kind, idx) {
+  const wrap = document.createElement("div"); wrap.className = "item";
+  const tt = document.createElement("div"); tt.className = "it-ttl";
+  const n = document.createElement("span"); n.className = "n"; n.textContent = (idx + 1);
+  const t = document.createElement("span"); t.textContent = it.title;
+  tt.appendChild(n); tt.appendChild(t); wrap.appendChild(tt);
+  const sm = document.createElement("div"); sm.className = "it-sum"; sm.textContent = it.summary; wrap.appendChild(sm);
+  if (it.price) { const pr = document.createElement("div"); pr.className = "it-price"; pr.textContent = "価格の目安：" + it.price + "円"; wrap.appendChild(pr); }
+  const btn = document.createElement("button"); btn.className = "sub-btn"; btn.textContent = "本文を生成";
+  const bodyDiv = document.createElement("div"); bodyDiv.className = "body";
+  btn.onclick = async () => {
+    if (bodyDiv.style.display === "block") { bodyDiv.style.display = "none"; btn.textContent = "本文を表示"; return; }
+    if (bodyDiv.dataset.done) { bodyDiv.style.display = "block"; btn.textContent = "本文を隠す"; return; }
+    btn.disabled = true; btn.textContent = "生成中…";
+    try {
+      const r = await api({ action:"article", theme:getTheme(), audience:getAudience(), persona:getPersona(), kind, title: it.title, summary: it.summary });
+      bodyDiv.textContent = it.title + "\n\n" + r.body; bodyDiv.dataset.done = "1"; bodyDiv.style.display = "block"; btn.textContent = "本文を隠す";
+      const row = document.createElement("div"); row.className = "btnrow";
+      const cp = document.createElement("button"); cp.className = "sub-btn"; cp.textContent = "本文をコピー";
+      cp.onclick = () => navigator.clipboard.writeText(bodyDiv.textContent);
+      const sv = document.createElement("button"); sv.className = "sub-btn"; sv.textContent = "保存する";
+      sv.onclick = () => {
+        const list = loadSaved();
+        list.unshift({ id: Date.now() + "", savedAt: Date.now(), theme: getTheme(), kind, title: it.title, price: it.price || null, body: r.body });
+        storeSaved(list); renderSaved(); sv.textContent = "保存しました"; sv.disabled = true;
       };
-      card.appendChild(btn); card.appendChild(bodyDiv); box.appendChild(card);
-    });
+      const dl = document.createElement("button"); dl.className = "sub-btn"; dl.textContent = "ダウンロード";
+      dl.onclick = () => downloadText(safeName(it.title) + ".md", it.title + "\n\n" + r.body);
+      row.appendChild(cp); row.appendChild(sv); row.appendChild(dl);
+      wrap.appendChild(row);
+    } catch(e) { $("err").textContent = e.message; btn.textContent = "本文を生成"; }
+    btn.disabled = false;
   };
-  mk(plan.free, "free", "無料note（3記事）");
-  mk(plan.paid, "paid", "有料note（7記事）");
+  wrap.appendChild(btn); wrap.appendChild(bodyDiv);
+  return wrap;
 }
 
 renderSaved();
