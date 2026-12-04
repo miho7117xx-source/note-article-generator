@@ -40,7 +40,7 @@
 <body>
 <header>
   <h1>note記事ジェネレーター</h1>
-  <div class="sub">テーマを入れる → 競合記事を見る →「作り直す」か「これでいく」→ 分析と方向性（直せる）→ 無料note3記事＋有料note7記事の企画と本文を作ります</div>
+  <div class="sub">テーマを入れる → 競合記事を見る →「作り直す」か「これでいく」→ 分析 → 悩みの掘り下げ（誰の・どんな悩みか、直せる）→ 方向性（直せる）→ 無料note3記事＋有料note7記事の企画と本文を作ります</div>
 </header>
 <main>
   <label>テーマ *</label>
@@ -62,6 +62,12 @@
   </div>
 
   <div id="analysis"></div>
+
+  <div id="painsbox" style="display:none">
+    <h2>悩みの掘り下げ（誰の・どんな悩みか。直したいところは書き直してOK）</h2>
+    <textarea id="pains" rows="14"></textarea>
+    <button id="painsBtn">この悩みで方向性を作る</button>
+  </div>
 
   <div id="dirbox" style="display:none">
     <h2>方向性（直したいところは書き直してOK）</h2>
@@ -187,7 +193,7 @@ $("go").onclick = async () => {
   if (!theme) { $("err").textContent = "テーマを入れてください"; return; }
   $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "リサーチ中…";
   $("research").innerHTML = ""; $("analysis").innerHTML = ""; $("choicebox").style.display = "none";
-  $("dirbox").style.display = "none"; $("result").innerHTML = "";
+  $("painsbox").style.display = "none"; $("dirbox").style.display = "none"; $("result").innerHTML = "";
   try {
     researchData = await apiResearch(theme);
     renderResearch();
@@ -201,30 +207,42 @@ $("redoBtn").onclick = () => {
   // テーマを作り直す：入力欄に戻る（リサーチ結果は消す）
   researchData = null;
   $("research").innerHTML = ""; $("analysis").innerHTML = ""; $("choicebox").style.display = "none";
-  $("dirbox").style.display = "none"; $("result").innerHTML = "";
+  $("painsbox").style.display = "none"; $("dirbox").style.display = "none"; $("result").innerHTML = "";
   $("theme").scrollIntoView({ behavior: "smooth" });
   $("theme").focus();
 };
 
 $("goBtn").onclick = async () => {
   const theme = $("theme").value.trim();
-  $("err").textContent = ""; $("goBtn").disabled = true; $("goBtn").textContent = "分析と方向性を作っています…";
+  $("err").textContent = ""; $("goBtn").disabled = true; $("goBtn").textContent = "分析と悩みの掘り下げを作っています…";
   try {
     renderAnalysis();
-    const d = await api({ action:"direction", theme, audience:$("audience").value, persona:$("persona").value, research: researchData.summaryText });
-    $("direction").value = d.direction;
+    const p = await api({ action:"pains", theme, audience:$("audience").value, persona:$("persona").value, research: researchData.summaryText });
+    $("pains").value = p.pains;
     $("choicebox").style.display = "none";
-    $("dirbox").style.display = "block";
+    $("painsbox").style.display = "block";
     $("analysis").scrollIntoView({ behavior: "smooth" });
   } catch(e) { $("err").textContent = e.message; }
   $("goBtn").disabled = false; $("goBtn").textContent = "これでいく（分析と方向性へ）";
+};
+
+$("painsBtn").onclick = async () => {
+  const theme = $("theme").value.trim();
+  $("err").textContent = ""; $("painsBtn").disabled = true; $("painsBtn").textContent = "方向性を作っています…";
+  try {
+    const d = await api({ action:"direction", theme, audience:$("audience").value, persona:$("persona").value, research: researchData ? researchData.summaryText : "", pains: $("pains").value });
+    $("direction").value = d.direction;
+    $("dirbox").style.display = "block";
+    $("dirbox").scrollIntoView({ behavior: "smooth" });
+  } catch(e) { $("err").textContent = e.message; }
+  $("painsBtn").disabled = false; $("painsBtn").textContent = "この悩みで方向性を作る";
 };
 
 $("planBtn").onclick = async () => {
   const theme = $("theme").value.trim();
   $("err").textContent = ""; $("planBtn").disabled = true; $("planBtn").textContent = "企画を作成中…";
   try {
-    plan = await api({ action:"outline", theme, audience:$("audience").value, persona:$("persona").value, research: researchData ? researchData.summaryText : "", direction: $("direction").value });
+    plan = await api({ action:"outline", theme, audience:$("audience").value, persona:$("persona").value, research: researchData ? researchData.summaryText : "", pains: $("pains") ? $("pains").value : "", direction: $("direction").value });
     render();
     $("result").scrollIntoView({ behavior: "smooth" });
   } catch(e) { $("err").textContent = e.message; }

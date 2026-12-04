@@ -39,10 +39,37 @@ export default async function handler(req, res) {
   if (!process.env.ANTHROPIC_API_KEY)
     return res.status(500).json({ error: "ANTHROPIC_API_KEY が未設定です" });
 
-  const { action, theme, audience, persona, research, direction } = req.body || {};
+  const { action, theme, audience, persona, research, direction, pains } = req.body || {};
   if (!theme) return res.status(400).json({ error: "テーマが必要です" });
 
   try {
+    if (action === "pains") {
+      const system = `あなたは読者の悩みを掘り下げる企画者です。${RULES}
+出力はプレーンテキストのみ。JSONや表は使わない。
+悩みは「仮説」として書く。実在の個人の体験談のように断定しない。`;
+      const user = `テーマ: ${theme}
+読者: ${audience || "（テーマから推定）"}
+${research ? `\n類似記事のリサーチ結果（実データ）:\n${research}\n` : ""}
+このテーマで「誰の・どんな悩みを解決するのか」を、下の順番で掘り下げてください。
+
+■ 誰の悩みか
+年齢・属性・生活の状況を具体的に。どんな場面で、どんな言葉で検索しているかまで書く。
+
+■ 表の悩み（本人が自覚していて、検索する言葉）
+3〜5個。本人が実際に打ち込む言葉で書く。
+
+■ 奥の気持ち（表の悩みの裏にある感情）
+2〜3文。具体的な場面とセットで。
+
+■ 本当の怖さ（潜在的な悩み・本人がまだ言葉にできていないもの）
+3つ。「〜なのではないか」という怖さの形で書く。
+
+■ 刺さる切り口（怖さに対応する、記事の入口になる言葉）
+怖さ1つにつき1つ。煽らず、具体的な名詞で。`;
+      const text = await callClaude(system, user, 2500);
+      return res.status(200).json({ pains: text });
+    }
+
     if (action === "direction") {
       const system = `あなたはnote記事の企画者です。${RULES}
 出力はプレーンテキストのみ。JSONや表は使わない。`;
@@ -51,6 +78,7 @@ export default async function handler(req, res) {
 名義・文体: ${persona || "（指定なし）"}
 
 ${research ? `類似記事のリサーチ結果（実データ）:\n${research}\n` : "（リサーチ結果なし）\n"}
+${pains ? `悩みの掘り下げ（確定版・最優先で踏まえること）:\n${pains}\n` : ""}
 このテーマでnote連載を出すときの「方向性」を、下の項目立てで短く書いてください。各項目1〜3文。
 - 切り口（市場の類似記事とどこでズラすか。リサーチの反応が多い記事と正面から重なる切り口は避ける）
 - 読者の現在地（どんな言葉で検索し、何に困っているか）
@@ -68,6 +96,7 @@ ${research ? `類似記事のリサーチ結果（実データ）:\n${research}\
 読者: ${audience || "（テーマから推定）"}
 名義・文体: ${persona || "（指定なし。一般的な一人称で）"}
 ${research ? `\n類似記事のリサーチ結果（実データ）:\n${research}` : ""}
+${pains ? `\n悩みの掘り下げ（確定版）:\n${pains}` : ""}
 ${direction ? `\n確定した方向性（最優先で従うこと）:\n${direction}` : ""}
 
 このテーマで、無料note3記事と有料note7記事の企画を作ってください。
